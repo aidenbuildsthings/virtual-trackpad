@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+
+case "${1:-}" in
+    -h|--help)
+        printf '%s\n' 'Usage: vtp' 'Start the Virtual Trackpad camera and gesture controls.' \
+            'On first run, grant Camera and Accessibility access in macOS.' \
+            'Close the preview or press Ctrl-C in this terminal to stop.'
+        exit 0
+        ;;
+    '')
+        if [[ $# -ne 0 ]]; then
+            printf '%s\n' 'Usage: vtp' >&2
+            exit 2
+        fi
+        ;;
+    *)
+        printf '%s\n' 'Usage: vtp' >&2
+        exit 2
+        ;;
+esac
+
+launcher="${BASH_SOURCE[0]}"
+while [[ -L "$launcher" ]]; do
+    directory="$(cd -- "$(dirname -- "$launcher")" && pwd -P)"
+    launcher="$(readlink "$launcher")"
+    [[ "$launcher" = /* ]] || launcher="$directory/$launcher"
+done
+directory="$(cd -- "$(dirname -- "$launcher")" && pwd -P)"
+app="$HOME/Applications/Virtual Trackpad.app"
+if [[ ! -x "$app/Contents/MacOS/VirtualTrackpad" ]]; then
+    app="$directory/Virtual Trackpad.app"
+fi
+if [[ ! -x "$app/Contents/MacOS/VirtualTrackpad" ]]; then
+    printf '%s\n' 'Install Virtual Trackpad.app in ~/Applications before running vtp.' >&2
+    exit 1
+fi
+
+session="$(mktemp -d "${TMPDIR:-/tmp}/vtp-session.XXXXXXXX")"
+trap 'rmdir "$session" 2>/dev/null || true' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+printf '%s\n' 'Virtual Trackpad is opening. Close its window or press Ctrl-C here to stop.'
+/usr/bin/open -W -a "$app" --args --terminal-session "$session" &
+wait "$!"

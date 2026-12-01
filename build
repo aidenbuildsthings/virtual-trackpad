@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+
+project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+build_dir="$(mktemp -d "${TMPDIR:-/tmp}/vtp-build.XXXXXXXX")"
+trap 'rm -rf -- "$build_dir"' EXIT
+
+app="$build_dir/Virtual Trackpad.app"
+mkdir -p "$app/Contents/MacOS" "$build_dir/Sources"
+cp "$project_dir/Info.plist" "$app/Contents/Info.plist"
+cp "$project_dir"/Sources/*.swift "$build_dir/Sources"
+sdk="$(xcrun --sdk macosx --show-sdk-path)"
+xcrun swiftc -O -whole-module-optimization -swift-version 5 -target "$(uname -m)-apple-macosx13.0" \
+    -sdk "$sdk" -module-cache-path "$build_dir/modules" \
+    "$build_dir"/Sources/*.swift -o "$app/Contents/MacOS/VirtualTrackpad"
+/usr/bin/codesign --force --sign - "$app"
+/usr/bin/codesign --verify --strict "$app"
+/usr/bin/ditto -c -k --keepParent --norsrc --noextattr "$app" "$build_dir/Virtual Trackpad.zip"
+cp "$build_dir/Virtual Trackpad.zip" "$project_dir/Virtual Trackpad.zip"
+printf 'Built %s\n' "$project_dir/Virtual Trackpad.zip"
